@@ -33,10 +33,22 @@ public class Main {
                     continue;
                 }
                 String path = tokens[1];
-                File dir = new File(path);
-                if (dir.exists() && dir.isDirectory()) {
-                    System.setProperty("user.dir", dir.getAbsolutePath());
+                File currentDir = new File(System.getProperty("user.dir"));
+                File targetDir;
+                if (path.startsWith("/")) {
+                    targetDir = new File(path);
                 } else {
+                    targetDir = new File(currentDir, path);
+                }
+                
+                try {
+                    File canonicalDir = targetDir.getCanonicalFile();
+                    if (canonicalDir.exists() && canonicalDir.isDirectory()) {
+                        System.setProperty("user.dir", canonicalDir.getAbsolutePath());
+                    } else {
+                        System.out.println("cd: " + path + ": No such file or directory");
+                    }
+                } catch (Exception e) {
                     System.out.println("cd: " + path + ": No such file or directory");
                 }
             } else if (baseCmd.equals("type")) {

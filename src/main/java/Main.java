@@ -61,7 +61,7 @@ public class Main {
                         File file = new File(dir, baseCmd);
                         if (file.exists() && file.canExecute()) {
                             List<String> fullCommand = new ArrayList<>();
-                            fullCommand.add(file.getAbsolutePath());
+                            fullCommand.add(baseCmd);
                             for (int i = 1; i < tokens.length; i++) {
                                 fullCommand.add(tokens[i]);
                             }

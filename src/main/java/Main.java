@@ -147,7 +147,7 @@ public class Main {
                 if (c == '"') {
                     inDoubleQuotes = false;
                 } else if (c == '\\' && i + 1 < command.length() && 
-                           (command.charAt(i + 1) == '"' || command.charAt(i + 1) == '\\' || command.charAt(i + 1) == '$')) {
+                           (command.charAt(i + 1) == '"' || command.charAt(i + 1) == '\\' || command.charAt(i + 1) == '$' || command.charAt(i + 1) == '`')) {
                     currentToken.append(command.charAt(i + 1));
                     i++;
                 } else {
@@ -177,7 +177,7 @@ public class Main {
             }
         }
 
-        if (insideWord) {
+        if (insideWord || inSingleQuotes || inDoubleQuotes) {
             tokens.add(currentToken.toString());
         }
 

@@ -25,7 +25,6 @@ public class Main {
                 continue;
             }
 
-            String baseCmd = tokens.get(0);
             int redirectIndex = -1;
             String redirectFile = null;
             boolean appendMode = false;
@@ -56,7 +55,7 @@ public class Main {
             if (cmdTokens.isEmpty()) {
                 continue;
             }
-            baseCmd = cmdTokens.get(0);
+            String baseCmd = cmdTokens.get(0);
 
             java.io.PrintStream originalOut = System.out;
             FileOutputStream fos = null;
@@ -74,7 +73,7 @@ public class Main {
                     fos = new FileOutputStream(file, appendMode);
                     System.setOut(new java.io.PrintStream(fos));
                 } catch (IOException e) {
-                    System.err.println("Error opening redirect file: " + e.getMessage());
+                    System.err.println(baseCmd + ": " + redirectFile + ": No such file or directory");
                     continue;
                 }
             }
@@ -160,8 +159,7 @@ public class Main {
                             File file = new File(dir, baseCmd);
                             if (file.exists() && file.canExecute()) {
                                 List<String> fullCommand = new ArrayList<>();
-                                fullCommand.add(baseCmd);
-                                for (int i = 1; i < cmdTokens.size(); i++) {
+                                for (int i = 0; i < cmdTokens.size(); i++) {
                                     fullCommand.add(cmdTokens.get(i));
                                 }
 
@@ -169,10 +167,14 @@ public class Main {
                                 pb.directory(new File(System.getProperty("user.dir")));
                                 
                                 if (redirectFile != null) {
+                                    File outputFile = new File(redirectFile);
+                                    if (!outputFile.isAbsolute()) {
+                                        outputFile = new File(System.getProperty("user.dir"), redirectFile);
+                                    }
                                     if (appendMode) {
-                                        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(new File(System.getProperty("user.dir"), redirectFile)));
+                                        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outputFile));
                                     } else {
-                                        pb.redirectOutput(ProcessBuilder.Redirect.to(new File(System.getProperty("user.dir"), redirectFile)));
+                                        pb.redirectOutput(ProcessBuilder.Redirect.to(outputFile));
                                     }
                                     pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                                     pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
@@ -180,8 +182,12 @@ public class Main {
                                     pb.inheritIO();
                                 }
 
-                                Process process = pb.start();
-                                process.waitFor();
+                                try {
+                                    Process process = pb.start();
+                                    process.waitFor();
+                                } catch (IOException e) {
+                                    System.out.println(baseCmd + ": " + redirectFile + ": No such file or directory");
+                                }
 
                                 executed = true;
                                 break;

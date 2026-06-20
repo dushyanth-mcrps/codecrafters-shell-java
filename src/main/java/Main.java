@@ -131,26 +131,53 @@ public class Main {
         List<String> tokens = new ArrayList<>();
         StringBuilder currentToken = new StringBuilder();
         boolean inSingleQuotes = false;
-        boolean hasContent = false;
+        boolean inDoubleQuotes = false;
+        boolean insideWord = false;
 
         for (int i = 0; i < command.length(); i++) {
             char c = command.charAt(i);
 
-            if (c == '\'') {
-                inSingleQuotes = !inSingleQuotes;
-                hasContent = true;
-            } else if (Character.isWhitespace(c) && !inSingleQuotes) {
-                if (currentToken.length() > 0 || hasContent) {
-                    tokens.add(currentToken.toString());
-                    currentToken.setLength(0);
-                    hasContent = false;
+            if (inSingleQuotes) {
+                if (c == '\'') {
+                    inSingleQuotes = false;
+                } else {
+                    currentToken.append(c);
+                }
+            } else if (inDoubleQuotes) {
+                if (c == '"') {
+                    inDoubleQuotes = false;
+                } else if (c == '\\' && i + 1 < command.length() && 
+                           (command.charAt(i + 1) == '"' || command.charAt(i + 1) == '\\' || command.charAt(i + 1) == '$')) {
+                    currentToken.append(command.charAt(i + 1));
+                    i++;
+                } else {
+                    currentToken.append(c);
                 }
             } else {
-                currentToken.append(c);
+                if (c == '\'') {
+                    inSingleQuotes = true;
+                    insideWord = true;
+                } else if (c == '"') {
+                    inDoubleQuotes = true;
+                    insideWord = true;
+                } else if (Character.isWhitespace(c)) {
+                    if (insideWord) {
+                        tokens.add(currentToken.toString());
+                        currentToken.setLength(0);
+                        insideWord = false;
+                    }
+                } else if (c == '\\' && i + 1 < command.length()) {
+                    currentToken.append(command.charAt(i + 1));
+                    i++;
+                    insideWord = true;
+                } else {
+                    currentToken.append(c);
+                    insideWord = true;
+                }
             }
         }
 
-        if (currentToken.length() > 0 || hasContent) {
+        if (insideWord || inSingleQuotes || inDoubleQuotes) {
             tokens.add(currentToken.toString());
         }
 

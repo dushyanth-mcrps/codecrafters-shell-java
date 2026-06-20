@@ -15,24 +15,30 @@ public class Main {
                 continue;
             }
 
-            String[] tokens = command.split("\\s+");
-            String baseCmd = tokens[0];
+            List<String> tokens = parseArguments(command);
+            if (tokens.isEmpty()) {
+                continue;
+            }
+            String baseCmd = tokens.get(0);
 
             if (baseCmd.equals("exit")) {
                 break;
             } else if (baseCmd.equals("echo")) {
-                if (command.startsWith("echo ")) {
-                    System.out.println(command.substring(5));
-                } else {
-                    System.out.println();
+                StringBuilder sb = new StringBuilder();
+                for (int i = 1; i < tokens.size(); i++) {
+                    sb.append(tokens.get(i));
+                    if (i < tokens.size() - 1) {
+                        sb.append(" ");
+                    }
                 }
+                System.out.println(sb.toString());
             } else if (baseCmd.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
             } else if (baseCmd.equals("cd")) {
-                if (tokens.length < 2) {
+                if (tokens.size() < 2) {
                     continue;
                 }
-                String path = tokens[1];
+                String path = tokens.get(1);
                 File targetDir;
 
                 if (path.equals("~")) {
@@ -60,11 +66,11 @@ public class Main {
                     System.out.println("cd: " + path + ": No such file or directory");
                 }
             } else if (baseCmd.equals("type")) {
-                if (tokens.length < 2) {
+                if (tokens.size() < 2) {
                     System.out.println("type: missing operand");
                     continue;
                 }
-                String arg = tokens[1];
+                String arg = tokens.get(1);
                 if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd") || arg.equals("cd")) {
                     System.out.println(arg + " is a shell builtin");
                 } else {
@@ -99,8 +105,8 @@ public class Main {
                         if (file.exists() && file.canExecute()) {
                             List<String> fullCommand = new ArrayList<>();
                             fullCommand.add(baseCmd);
-                            for (int i = 1; i < tokens.length; i++) {
-                                fullCommand.add(tokens[i]);
+                            for (int i = 1; i < tokens.size(); i++) {
+                                fullCommand.add(tokens.get(i));
                             }
 
                             ProcessBuilder pb = new ProcessBuilder(fullCommand);
@@ -115,9 +121,39 @@ public class Main {
                     }
                 }
                 if (!executed) {
-                    System.out.println(command + ": command not found");
+                    System.out.println(baseCmd + ": command not found");
                 }
             }
         }
+    }
+
+    private static List<String> parseArguments(String command) {
+        List<String> tokens = new ArrayList<>();
+        StringBuilder currentToken = new StringBuilder();
+        boolean inSingleQuotes = false;
+        boolean hasContent = false;
+
+        for (int i = 0; i < command.length(); i++) {
+            char c = command.charAt(i);
+
+            if (c == '\'') {
+                inSingleQuotes = !inSingleQuotes;
+                hasContent = true;
+            } else if (Character.isWhitespace(c) && !inSingleQuotes) {
+                if (currentToken.length() > 0 || hasContent) {
+                    tokens.add(currentToken.toString());
+                    currentToken.setLength(0);
+                    hasContent = false;
+                }
+            } else {
+                currentToken.append(c);
+            }
+        }
+
+        if (currentToken.length() > 0 || hasContent) {
+            tokens.add(currentToken.toString());
+        }
+
+        return tokens;
     }
 }

@@ -10,9 +10,13 @@ public class Main {
 
             if (command.equals("exit")) {
                 break;
+            } else if (command.startsWith("echo ")) {
+                System.out.println(command.substring(5));
+            } else if (command.equals("echo")) {
+                System.out.println();
+            } else {
+                System.out.println(command + ": command not found");
             }
-
-            System.out.println(command + ": command not found");
         }
     }
 }

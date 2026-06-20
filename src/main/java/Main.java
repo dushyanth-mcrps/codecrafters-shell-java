@@ -177,7 +177,7 @@ public class Main {
             }
         }
 
-        if (insideWord || inSingleQuotes || inDoubleQuotes) {
+        if (insideWord) {
             tokens.add(currentToken.toString());
         }
 

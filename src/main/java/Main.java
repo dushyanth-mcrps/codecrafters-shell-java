@@ -28,13 +28,24 @@ public class Main {
                 }
             } else if (baseCmd.equals("pwd")) {
                 System.out.println(System.getProperty("user.dir"));
+            } else if (baseCmd.equals("cd")) {
+                if (tokens.length < 2) {
+                    continue;
+                }
+                String path = tokens[1];
+                File dir = new File(path);
+                if (dir.exists() && dir.isDirectory()) {
+                    System.setProperty("user.dir", dir.getAbsolutePath());
+                } else {
+                    System.out.println("cd: " + path + ": No such file or directory");
+                }
             } else if (baseCmd.equals("type")) {
                 if (tokens.length < 2) {
                     System.out.println("type: missing operand");
                     continue;
                 }
                 String arg = tokens[1];
-                if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd")) {
+                if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd") || arg.equals("cd")) {
                     System.out.println(arg + " is a shell builtin");
                 } else {
                     String pathEnv = System.getenv("PATH");
@@ -55,11 +66,10 @@ public class Main {
                     }
                 }
             } else {
-                if (baseCmd.equals("echo") || baseCmd.equals("exit") || baseCmd.equals("type")
-                        || baseCmd.equals("pwd")) {
+                if (baseCmd.equals("echo") || baseCmd.equals("exit") || baseCmd.equals("type") || baseCmd.equals("pwd") || baseCmd.equals("cd")) {
                     continue;
                 }
-
+                
                 String pathEnv = System.getenv("PATH");
                 boolean executed = false;
                 if (pathEnv != null) {
@@ -74,10 +84,11 @@ public class Main {
                             }
 
                             ProcessBuilder pb = new ProcessBuilder(fullCommand);
+                            pb.directory(new File(System.getProperty("user.dir")));
                             pb.inheritIO();
                             Process process = pb.start();
                             process.waitFor();
-
+                            
                             executed = true;
                             break;
                         }

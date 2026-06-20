@@ -33,14 +33,22 @@ public class Main {
                     continue;
                 }
                 String path = tokens[1];
-                File currentDir = new File(System.getProperty("user.dir"));
                 File targetDir;
-                if (path.startsWith("/")) {
+
+                if (path.equals("~")) {
+                    String homeEnv = System.getenv("HOME");
+                    if (homeEnv != null) {
+                        targetDir = new File(homeEnv);
+                    } else {
+                        targetDir = new File(System.getProperty("user.home"));
+                    }
+                } else if (path.startsWith("/")) {
                     targetDir = new File(path);
                 } else {
+                    File currentDir = new File(System.getProperty("user.dir"));
                     targetDir = new File(currentDir, path);
                 }
-                
+
                 try {
                     File canonicalDir = targetDir.getCanonicalFile();
                     if (canonicalDir.exists() && canonicalDir.isDirectory()) {
@@ -81,7 +89,7 @@ public class Main {
                 if (baseCmd.equals("echo") || baseCmd.equals("exit") || baseCmd.equals("type") || baseCmd.equals("pwd") || baseCmd.equals("cd")) {
                     continue;
                 }
-                
+
                 String pathEnv = System.getenv("PATH");
                 boolean executed = false;
                 if (pathEnv != null) {
@@ -100,7 +108,7 @@ public class Main {
                             pb.inheritIO();
                             Process process = pb.start();
                             process.waitFor();
-                            
+
                             executed = true;
                             break;
                         }

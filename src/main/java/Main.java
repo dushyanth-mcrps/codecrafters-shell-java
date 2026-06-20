@@ -26,13 +26,15 @@ public class Main {
                 } else {
                     System.out.println();
                 }
+            } else if (baseCmd.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
             } else if (baseCmd.equals("type")) {
                 if (tokens.length < 2) {
                     System.out.println("type: missing operand");
                     continue;
                 }
                 String arg = tokens[1];
-                if (arg.equals("echo") || arg.equals("exit") || arg.equals("type")) {
+                if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd")) {
                     System.out.println(arg + " is a shell builtin");
                 } else {
                     String pathEnv = System.getenv("PATH");
@@ -53,6 +55,11 @@ public class Main {
                     }
                 }
             } else {
+                if (baseCmd.equals("echo") || baseCmd.equals("exit") || baseCmd.equals("type")
+                        || baseCmd.equals("pwd")) {
+                    continue;
+                }
+
                 String pathEnv = System.getenv("PATH");
                 boolean executed = false;
                 if (pathEnv != null) {
@@ -70,7 +77,7 @@ public class Main {
                             pb.inheritIO();
                             Process process = pb.start();
                             process.waitFor();
-                            
+
                             executed = true;
                             break;
                         }

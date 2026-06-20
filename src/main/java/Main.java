@@ -146,10 +146,14 @@ public class Main {
             } else if (inDoubleQuotes) {
                 if (c == '"') {
                     inDoubleQuotes = false;
-                } else if (c == '\\' && i + 1 < command.length() && 
-                           (command.charAt(i + 1) == '"' || command.charAt(i + 1) == '\\' || command.charAt(i + 1) == '$' || command.charAt(i + 1) == '`')) {
-                    currentToken.append(command.charAt(i + 1));
-                    i++;
+                } else if (c == '\\' && i + 1 < command.length()) {
+                    char next = command.charAt(i + 1);
+                    if (next == '"' || next == '\\' || next == '$' || next == '`' || next == '\n') {
+                        currentToken.append(next);
+                        i++;
+                    } else {
+                        currentToken.append(c);
+                    }
                 } else {
                     currentToken.append(c);
                 }

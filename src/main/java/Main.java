@@ -1,4 +1,6 @@
 import java.io.File;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Scanner;
 
 public class Main {
@@ -7,16 +9,29 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
-            String command = scanner.nextLine();
+            String command = scanner.nextLine().trim();
 
-            if (command.equals("exit")) {
+            if (command.isEmpty()) {
+                continue;
+            }
+
+            String[] tokens = command.split("\\s+");
+            String baseCmd = tokens[0];
+
+            if (baseCmd.equals("exit")) {
                 break;
-            } else if (command.startsWith("echo ")) {
-                System.out.println(command.substring(5));
-            } else if (command.equals("echo")) {
-                System.out.println();
-            } else if (command.startsWith("type ")) {
-                String arg = command.substring(5).trim();
+            } else if (baseCmd.equals("echo")) {
+                if (command.startsWith("echo ")) {
+                    System.out.println(command.substring(5));
+                } else {
+                    System.out.println();
+                }
+            } else if (baseCmd.equals("type")) {
+                if (tokens.length < 2) {
+                    System.out.println("type: missing operand");
+                    continue;
+                }
+                String arg = tokens[1];
                 if (arg.equals("echo") || arg.equals("exit") || arg.equals("type")) {
                     System.out.println(arg + " is a shell builtin");
                 } else {
@@ -38,7 +53,32 @@ public class Main {
                     }
                 }
             } else {
-                System.out.println(command + ": command not found");
+                String pathEnv = System.getenv("PATH");
+                boolean executed = false;
+                if (pathEnv != null) {
+                    String[] directories = pathEnv.split(File.pathSeparator);
+                    for (String dir : directories) {
+                        File file = new File(dir, baseCmd);
+                        if (file.exists() && file.canExecute()) {
+                            List<String> fullCommand = new ArrayList<>();
+                            fullCommand.add(file.getAbsolutePath());
+                            for (int i = 1; i < tokens.length; i++) {
+                                fullCommand.add(tokens[i]);
+                            }
+
+                            ProcessBuilder pb = new ProcessBuilder(fullCommand);
+                            pb.inheritIO();
+                            Process process = pb.start();
+                            process.waitFor();
+                            
+                            executed = true;
+                            break;
+                        }
+                    }
+                }
+                if (!executed) {
+                    System.out.println(command + ": command not found");
+                }
             }
         }
     }

@@ -12,7 +12,7 @@ public class Main {
         long pid;
         String command;
         Process process;
-        boolean reported = false; // true once shown as Done
+        boolean reported = false;
 
         Job(int jobNumber, long pid, String command, Process process) {
             this.jobNumber = jobNumber;
@@ -29,16 +29,16 @@ public class Main {
     static List<Job> backgroundJobs = new ArrayList<>();
 
     static void reapJobs() {
-        // Remove already-reported Done jobs
+
         backgroundJobs.removeIf(j -> j.reported);
-        // Brief wait to allow recently-exited processes to register
+
         try {
             Thread.sleep(50);
         } catch (InterruptedException ignored) {
         }
-        // Collect indices of newly-done jobs
+
         int size = backgroundJobs.size();
-        // Determine effective marker based on full remaining list size
+
         for (int ji = 0; ji < size; ji++) {
             Job job = backgroundJobs.get(ji);
             if (!job.isRunning() && !job.reported) {
@@ -87,28 +87,46 @@ public class Main {
                 }
             }
 
-            // Check for pipeline (| operator) - handle separately
-            int pipeIndex = -1;
-            for (int i = 0; i < tokens.size(); i++) {
-                if (tokens.get(i).equals("|")) {
-                    pipeIndex = i;
-                    break;
-                }
-            }
+            boolean hasPipe = tokens.contains("|");
 
-            if (pipeIndex != -1) {
-                // Pipeline: split into left and right commands
-                List<String> leftTokens = new ArrayList<>(tokens.subList(0, pipeIndex));
-                List<String> rightTokens = new ArrayList<>(tokens.subList(pipeIndex + 1, tokens.size()));
-                if (!leftTokens.isEmpty() && !rightTokens.isEmpty()) {
+            if (hasPipe) {
+                List<List<String>> stages = new ArrayList<>();
+                List<String> current = new ArrayList<>();
+                for (String t : tokens) {
+                    if (t.equals("|")) {
+                        stages.add(current);
+                        current = new ArrayList<>();
+                    } else {
+                        current.add(t);
+                    }
+                }
+                stages.add(current);
+
+                boolean allNonEmpty = true;
+                for (List<String> stage : stages) {
+                    if (stage.isEmpty()) {
+                        allNonEmpty = false;
+                        break;
+                    }
+                }
+
+                if (allNonEmpty) {
                     try {
-                        ProcessBuilder pb1 = buildProcessForPipeline(leftTokens);
-                        ProcessBuilder pb2 = buildProcessForPipeline(rightTokens);
-                        if (pb1 != null && pb2 != null) {
-                            pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                            pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
-                            List<Process> pipeline = ProcessBuilder.startPipeline(List.of(pb1, pb2));
-                            // Wait for last process to finish
+                        List<ProcessBuilder> builders = new ArrayList<>();
+                        boolean valid = true;
+                        for (List<String> stage : stages) {
+                            ProcessBuilder pb = buildProcessForPipeline(stage);
+                            if (pb == null) {
+                                valid = false;
+                                break;
+                            }
+                            builders.add(pb);
+                        }
+                        if (valid) {
+                            ProcessBuilder last = builders.get(builders.size() - 1);
+                            last.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            last.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            List<Process> pipeline = ProcessBuilder.startPipeline(builders);
                             pipeline.get(pipeline.size() - 1).waitFor();
                         }
                     } catch (Exception e) {
@@ -226,7 +244,7 @@ public class Main {
                 } else if (baseCmd.equals("pwd")) {
                     System.out.println(System.getProperty("user.dir"));
                 } else if (baseCmd.equals("jobs")) {
-                    // Remove jobs already reported as Done from a previous jobs/reap call
+
                     backgroundJobs.removeIf(j -> j.reported);
                     int size = backgroundJobs.size();
                     for (int ji = 0; ji < size; ji++) {
@@ -242,10 +260,10 @@ public class Main {
                         boolean running = job.isRunning();
                         String status = running ? "Running" : "Done";
                         if (!running) {
-                            job.reported = true; // remove on next call
+                            job.reported = true;
                         }
                         String paddedStatus = String.format("%-24s", status);
-                        // Done jobs strip trailing &
+
                         String cmdDisplay = running ? job.command
                                 : job.command.replaceAll("\s*&\s*$", "").trim();
                         System.out.println("[" + job.jobNumber + "]" + marker + " " + paddedStatus + cmdDisplay);
@@ -387,12 +405,12 @@ public class Main {
                         try {
                             Process process = pb.start();
                             if (backgroundJob) {
-                                // Remove already-reported Done jobs before assigning a new number
+
                                 backgroundJobs.removeIf(j -> j.reported);
-                                // Recycle: max job number of remaining active jobs +1; or 1 if empty
+
                                 int jobNum = backgroundJobs.stream()
                                         .mapToInt(j -> j.jobNumber).max().orElse(0) + 1;
-                                // Build command string (without & suffix, matching original input minus &)
+
                                 String cmdStr = String.join(" ", cmdTokens);
                                 backgroundJobs.add(new Job(jobNum, process.pid(), cmdStr, process));
                                 System.out.println("[" + jobNum + "] " + process.pid());
@@ -419,28 +437,23 @@ public class Main {
                 System.setErr(originalErr);
             }
         }
+        scanner.close();
     }
 
     private static final java.util.Set<String> BUILTINS = new java.util.HashSet<>(
             java.util.Arrays.asList("echo", "exit", "pwd", "cd", "type", "jobs"));
 
-    /**
-     * Builds a ProcessBuilder for use in a pipeline.
-     * Builtins are wrapped in a bash -c script so they can participate in pipes.
-     * External commands are resolved via PATH normally.
-     */
     private static ProcessBuilder buildProcessForPipeline(List<String> cmdTokens) throws IOException {
         String baseCmd = cmdTokens.get(0);
         if (BUILTINS.contains(baseCmd)) {
-            // Wrap builtin in bash so it can be piped
+
             StringBuilder sb = new StringBuilder();
             for (String t : cmdTokens) {
                 sb.append("'").append(t.replace("'", "'\''")).append("' ");
             }
-            // Map our builtins: echo, pwd work natively in bash.
-            // type needs to know our builtin list.
+
             if (baseCmd.equals("type")) {
-                // Implement type output inline in bash
+
                 StringBuilder typeScript = new StringBuilder();
                 for (int i = 1; i < cmdTokens.size(); i++) {
                     String arg = cmdTokens.get(i);
@@ -457,7 +470,7 @@ public class Main {
                 pb.directory(new File(System.getProperty("user.dir")));
                 return pb;
             }
-            // echo, pwd and others work fine via bash directly
+
             ProcessBuilder pb = new ProcessBuilder("bash", "-c", sb.toString().trim());
             pb.directory(new File(System.getProperty("user.dir")));
             return pb;

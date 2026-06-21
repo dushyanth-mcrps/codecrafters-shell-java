@@ -356,8 +356,9 @@ public class Main {
                         try {
                             Process process = pb.start();
                             if (backgroundJob) {
-                                // Recycle: max job number of all jobs still in table (not yet removed), +1; or
-                                // 1 if empty
+                                // Remove already-reported Done jobs before assigning a new number
+                                backgroundJobs.removeIf(j -> j.reported);
+                                // Recycle: max job number of remaining active jobs +1; or 1 if empty
                                 int jobNum = backgroundJobs.stream()
                                         .mapToInt(j -> j.jobNumber).max().orElse(0) + 1;
                                 // Build command string (without & suffix, matching original input minus &)

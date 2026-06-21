@@ -14,6 +14,7 @@ public class Main {
         long pid;
         String command;
         Process process;
+        boolean reported = false; // true once shown as Done
 
         Job(int jobNumber, long pid, String command, Process process) {
             this.jobNumber = jobNumber;
@@ -165,8 +166,8 @@ public class Main {
                 } else if (baseCmd.equals("pwd")) {
                     System.out.println(System.getProperty("user.dir"));
                 } else if (baseCmd.equals("jobs")) {
-                    // Remove finished jobs
-                    backgroundJobs.removeIf(j -> !j.isRunning());
+                    // Remove jobs already reported as Done
+                    backgroundJobs.removeIf(j -> j.reported);
                     int size = backgroundJobs.size();
                     for (int ji = 0; ji < size; ji++) {
                         Job job = backgroundJobs.get(ji);
@@ -179,10 +180,16 @@ public class Main {
                         } else {
                             marker = " ";
                         }
-                        String status = "Running";
+                        boolean running = job.isRunning();
+                        String status = running ? "Running" : "Done";
+                        if (!running) {
+                            job.reported = true; // will be removed next time
+                        }
                         // Pad status to 24 chars total
                         String paddedStatus = String.format("%-24s", status);
-                        System.out.println("[" + job.jobNumber + "]" + marker + " " + paddedStatus + job.command);
+                        // Running jobs show trailing &, Done jobs do not
+                        String cmdDisplay = running ? job.command : job.command.replaceAll("\s*&\s*$", "").trim();
+                        System.out.println("[" + job.jobNumber + "]" + marker + " " + paddedStatus + cmdDisplay);
                     }
                 } else if (baseCmd.equals("cd")) {
                     if (cmdTokens.size() < 2) {

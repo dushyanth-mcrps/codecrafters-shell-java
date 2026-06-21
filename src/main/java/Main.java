@@ -26,6 +26,15 @@ public class Main {
                 continue;
             }
 
+            boolean backgroundJob = false;
+            if (!tokens.isEmpty() && tokens.get(tokens.size() - 1).equals("&")) {
+                backgroundJob = true;
+                tokens.remove(tokens.size() - 1);
+                if (tokens.isEmpty()) {
+                    continue;
+                }
+            }
+
             int redirectStdoutIndex = -1;
             int redirectStderrIndex = -1;
             String stdoutFile = null;
@@ -117,8 +126,10 @@ public class Main {
 
             try {
                 if (baseCmd.equals("exit")) {
-                    if (outFos != null) outFos.close();
-                    if (errFos != null) errFos.close();
+                    if (outFos != null)
+                        outFos.close();
+                    if (errFos != null)
+                        errFos.close();
                     break;
                 } else if (baseCmd.equals("echo")) {
                     StringBuilder sb = new StringBuilder();
@@ -169,7 +180,8 @@ public class Main {
                         continue;
                     }
                     String arg = cmdTokens.get(1);
-                    if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd") || arg.equals("cd") || arg.equals("jobs")) {
+                    if (arg.equals("echo") || arg.equals("exit") || arg.equals("type") || arg.equals("pwd")
+                            || arg.equals("cd") || arg.equals("jobs")) {
                         System.out.println(arg + " is a shell builtin");
                     } else {
                         String pathEnv = System.getenv("PATH");
@@ -259,7 +271,11 @@ public class Main {
 
                         try {
                             Process process = pb.start();
-                            process.waitFor();
+                            if (backgroundJob) {
+                                System.out.println("[1] " + process.pid());
+                            } else {
+                                process.waitFor();
+                            }
                         } catch (IOException e) {
                         }
                         executed = true;

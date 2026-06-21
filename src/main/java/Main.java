@@ -1,6 +1,7 @@
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
@@ -25,29 +26,45 @@ public class Main {
                 continue;
             }
 
-            int redirectIndex = -1;
-            String redirectFile = null;
-            boolean appendMode = false;
+            int redirectStdoutIndex = -1;
+            int redirectStderrIndex = -1;
+            String stdoutFile = null;
+            String stderrFile = null;
+            boolean stdoutAppend = false;
+            boolean stderrAppend = false;
 
             for (int i = 0; i < tokens.size(); i++) {
                 String token = tokens.get(i);
                 if (token.equals(">") || token.equals("1>")) {
-                    redirectIndex = i;
-                    appendMode = false;
+                    redirectStdoutIndex = i;
+                    stdoutAppend = false;
                     break;
                 } else if (token.equals(">>") || token.equals("1>>")) {
-                    redirectIndex = i;
-                    appendMode = true;
+                    redirectStdoutIndex = i;
+                    stdoutAppend = true;
+                    break;
+                } else if (token.equals("2>")) {
+                    redirectStderrIndex = i;
+                    stderrAppend = false;
+                    break;
+                } else if (token.equals("2>>")) {
+                    redirectStderrIndex = i;
+                    stderrAppend = true;
                     break;
                 }
             }
 
             List<String> cmdTokens;
-            if (redirectIndex != -1) {
-                if (redirectIndex + 1 < tokens.size()) {
-                    redirectFile = tokens.get(redirectIndex + 1);
+            if (redirectStdoutIndex != -1) {
+                if (redirectStdoutIndex + 1 < tokens.size()) {
+                    stdoutFile = tokens.get(redirectStdoutIndex + 1);
                 }
-                cmdTokens = tokens.subList(0, redirectIndex);
+                cmdTokens = tokens.subList(0, redirectStdoutIndex);
+            } else if (redirectStderrIndex != -1) {
+                if (redirectStderrIndex + 1 < tokens.size()) {
+                    stderrFile = tokens.get(redirectStderrIndex + 1);
+                }
+                cmdTokens = tokens.subList(0, redirectStderrIndex);
             } else {
                 cmdTokens = tokens;
             }
@@ -57,30 +74,51 @@ public class Main {
             }
             String baseCmd = cmdTokens.get(0);
 
-            java.io.PrintStream originalOut = System.out;
-            FileOutputStream fos = null;
+            PrintStream originalOut = System.out;
+            PrintStream originalErr = System.err;
+            FileOutputStream outFos = null;
+            FileOutputStream errFos = null;
 
-            if (redirectFile != null) {
+            if (stdoutFile != null) {
                 try {
-                    File file = new File(redirectFile);
+                    File file = new File(stdoutFile);
                     if (!file.isAbsolute()) {
-                        file = new File(System.getProperty("user.dir"), redirectFile);
+                        file = new File(System.getProperty("user.dir"), stdoutFile);
                     }
                     File parent = file.getParentFile();
                     if (parent != null && !parent.exists()) {
                         parent.mkdirs();
                     }
-                    fos = new FileOutputStream(file, appendMode);
-                    System.setOut(new java.io.PrintStream(fos));
+                    outFos = new FileOutputStream(file, stdoutAppend);
+                    System.setOut(new PrintStream(outFos));
                 } catch (IOException e) {
-                    System.err.println(baseCmd + ": " + redirectFile + ": No such file or directory");
+                    System.err.println(baseCmd + ": " + stdoutFile + ": No such file or directory");
+                    continue;
+                }
+            }
+
+            if (stderrFile != null) {
+                try {
+                    File file = new File(stderrFile);
+                    if (!file.isAbsolute()) {
+                        file = new File(System.getProperty("user.dir"), stderrFile);
+                    }
+                    File parent = file.getParentFile();
+                    if (parent != null && !parent.exists()) {
+                        parent.mkdirs();
+                    }
+                    errFos = new FileOutputStream(file, stderrAppend);
+                    System.setErr(new PrintStream(errFos));
+                } catch (IOException e) {
+                    System.err.println(baseCmd + ": " + stderrFile + ": No such file or directory");
                     continue;
                 }
             }
 
             try {
                 if (baseCmd.equals("exit")) {
-                    if (fos != null) fos.close();
+                    if (outFos != null) outFos.close();
+                    if (errFos != null) errFos.close();
                     break;
                 } else if (baseCmd.equals("echo")) {
                     StringBuilder sb = new StringBuilder();
@@ -153,56 +191,92 @@ public class Main {
                 } else {
                     String pathEnv = System.getenv("PATH");
                     boolean executed = false;
-                    if (pathEnv != null) {
+                    File execFile = null;
+
+                    if (baseCmd.startsWith("/") || baseCmd.startsWith("./") || baseCmd.startsWith("../")) {
+                        File file = new File(baseCmd);
+                        if (!file.isAbsolute()) {
+                            file = new File(System.getProperty("user.dir"), baseCmd);
+                        }
+                        try {
+                            File canonicalFile = file.getCanonicalFile();
+                            if (canonicalFile.exists() && canonicalFile.canExecute()) {
+                                execFile = canonicalFile;
+                            }
+                        } catch (IOException e) {
+                        }
+                    } else if (pathEnv != null) {
                         String[] directories = pathEnv.split(File.pathSeparator);
                         for (String dir : directories) {
                             File file = new File(dir, baseCmd);
                             if (file.exists() && file.canExecute()) {
-                                List<String> fullCommand = new ArrayList<>();
-                                for (int i = 0; i < cmdTokens.size(); i++) {
-                                    fullCommand.add(cmdTokens.get(i));
-                                }
-
-                                ProcessBuilder pb = new ProcessBuilder(fullCommand);
-                                pb.directory(new File(System.getProperty("user.dir")));
-                                
-                                if (redirectFile != null) {
-                                    File outputFile = new File(redirectFile);
-                                    if (!outputFile.isAbsolute()) {
-                                        outputFile = new File(System.getProperty("user.dir"), redirectFile);
-                                    }
-                                    if (appendMode) {
-                                        pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outputFile));
-                                    } else {
-                                        pb.redirectOutput(ProcessBuilder.Redirect.to(outputFile));
-                                    }
-                                    pb.redirectError(ProcessBuilder.Redirect.INHERIT);
-                                    pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                                } else {
-                                    pb.inheritIO();
-                                }
-
-                                try {
-                                    Process process = pb.start();
-                                    process.waitFor();
-                                } catch (IOException e) {
-                                    System.out.println(baseCmd + ": " + redirectFile + ": No such file or directory");
-                                }
-
-                                executed = true;
+                                execFile = file;
                                 break;
                             }
                         }
                     }
+
+                    if (execFile != null) {
+                        List<String> fullCommand = new ArrayList<>();
+                        fullCommand.add(execFile.getAbsolutePath());
+                        for (int i = 1; i < cmdTokens.size(); i++) {
+                            fullCommand.add(cmdTokens.get(i));
+                        }
+
+                        ProcessBuilder pb = new ProcessBuilder(fullCommand);
+                        pb.directory(new File(System.getProperty("user.dir")));
+
+                        if (stdoutFile != null) {
+                            File outputFile = new File(stdoutFile);
+                            if (!outputFile.isAbsolute()) {
+                                outputFile = new File(System.getProperty("user.dir"), stdoutFile);
+                            }
+                            if (stdoutAppend) {
+                                pb.redirectOutput(ProcessBuilder.Redirect.appendTo(outputFile));
+                            } else {
+                                pb.redirectOutput(ProcessBuilder.Redirect.to(outputFile));
+                            }
+                        } else {
+                            pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        }
+
+                        if (stderrFile != null) {
+                            File errorFile = new File(stderrFile);
+                            if (!errorFile.isAbsolute()) {
+                                errorFile = new File(System.getProperty("user.dir"), stderrFile);
+                            }
+                            if (stderrAppend) {
+                                pb.redirectError(ProcessBuilder.Redirect.appendTo(errorFile));
+                            } else {
+                                pb.redirectError(ProcessBuilder.Redirect.to(errorFile));
+                            }
+                        } else {
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        }
+
+                        pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+
+                        try {
+                            Process process = pb.start();
+                            process.waitFor();
+                        } catch (IOException e) {
+                        }
+                        executed = true;
+                    }
+
                     if (!executed) {
                         System.out.println(baseCmd + ": command not found");
                     }
                 }
             } finally {
-                if (fos != null) {
-                    fos.close();
+                if (outFos != null) {
+                    outFos.close();
+                }
+                if (errFos != null) {
+                    errFos.close();
                 }
                 System.setOut(originalOut);
+                System.setErr(originalErr);
             }
         }
     }

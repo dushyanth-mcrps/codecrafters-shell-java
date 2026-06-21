@@ -231,10 +231,18 @@ public class Main {
 
                     if (execFile != null) {
                         List<String> fullCommand = new ArrayList<>();
-                        fullCommand.add(execFile.getAbsolutePath());
+                        fullCommand.add("bash");
+                        fullCommand.add("-c");
+
+                        StringBuilder execCmd = new StringBuilder();
+                        execCmd.append("exec -a ").append(baseCmd).append(" ");
+                        execCmd.append("'").append(execFile.getAbsolutePath().replace("'", "'\\''")).append("'");
                         for (int i = 1; i < cmdTokens.size(); i++) {
-                            fullCommand.add(cmdTokens.get(i));
+                            execCmd.append(" ");
+                            execCmd.append("'").append(cmdTokens.get(i).replace("'", "'\\''")).append("'");
                         }
+
+                        fullCommand.add(execCmd.toString());
 
                         ProcessBuilder pb = new ProcessBuilder(fullCommand);
                         pb.directory(new File(System.getProperty("user.dir")));

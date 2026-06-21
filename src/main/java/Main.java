@@ -33,8 +33,11 @@ public class Main {
     static void reapJobs() {
         // Remove already-reported Done jobs
         backgroundJobs.removeIf(j -> j.reported);
-        // Check for newly exited jobs and display them
+        // Brief wait to allow recently-exited processes to register
+        try { Thread.sleep(50); } catch (InterruptedException ignored) {}
+        // Collect indices of newly-done jobs
         int size = backgroundJobs.size();
+        // Determine effective marker based on full remaining list size
         for (int ji = 0; ji < size; ji++) {
             Job job = backgroundJobs.get(ji);
             if (!job.isRunning() && !job.reported) {
@@ -47,7 +50,7 @@ public class Main {
                     marker = " ";
                 }
                 String paddedStatus = String.format("%-24s", "Done");
-                String cmdDisplay = job.command.replaceAll("\\s*&\\s*$", "").trim();
+                String cmdDisplay = job.command.replaceAll("\s*&\s*$", "").trim();
                 System.out.println("[" + job.jobNumber + "]" + marker + " " + paddedStatus + cmdDisplay);
                 job.reported = true;
             }

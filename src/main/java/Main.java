@@ -219,7 +219,7 @@ public class Main {
 
                     if (execFile != null) {
                         List<String> fullCommand = new ArrayList<>();
-                        fullCommand.add(baseCmd);
+                        fullCommand.add(execFile.getAbsolutePath());
                         for (int i = 1; i < cmdTokens.size(); i++) {
                             fullCommand.add(cmdTokens.get(i));
                         }
@@ -303,7 +303,7 @@ public class Main {
                     inDoubleQuotes = false;
                 } else if (c == '\\' && i + 1 < command.length()) {
                     char next = command.charAt(i + 1);
-                    if (next == '"' || next == '\\' || next == '$' || next == '`') {
+                    if (next == '"' || next == '\\' || next == '$' || next == '`' || next == '\n') {
                         currentToken.append(next);
                         i++;
                     } else {
@@ -326,7 +326,8 @@ public class Main {
                         insideWord = false;
                     }
                 } else if (c == '\\' && i + 1 < command.length()) {
-                    currentToken.append(command.charAt(i + 1));
+                    char next = command.charAt(i + 1);
+                    currentToken.append(next);
                     i++;
                     insideWord = true;
                 } else {

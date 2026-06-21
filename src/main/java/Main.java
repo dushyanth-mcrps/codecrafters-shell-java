@@ -191,9 +191,7 @@ public class Main {
                 } else if (baseCmd.equals("pwd")) {
                     System.out.println(System.getProperty("user.dir"));
                 } else if (baseCmd.equals("jobs")) {
-                    // First reap: show and mark Done jobs, remove already-reported
-                    reapJobs();
-                    // Now remove newly reported Done jobs so list is only running
+                    // Remove jobs already reported as Done from a previous jobs/reap call
                     backgroundJobs.removeIf(j -> j.reported);
                     int size = backgroundJobs.size();
                     for (int ji = 0; ji < size; ji++) {
@@ -206,8 +204,16 @@ public class Main {
                         } else {
                             marker = " ";
                         }
-                        String paddedStatus = String.format("%-24s", "Running");
-                        System.out.println("[" + job.jobNumber + "]" + marker + " " + paddedStatus + job.command);
+                        boolean running = job.isRunning();
+                        String status = running ? "Running" : "Done";
+                        if (!running) {
+                            job.reported = true; // remove on next call
+                        }
+                        String paddedStatus = String.format("%-24s", status);
+                        // Done jobs strip trailing &
+                        String cmdDisplay = running ? job.command
+                                : job.command.replaceAll("\s*&\s*$", "").trim();
+                        System.out.println("[" + job.jobNumber + "]" + marker + " " + paddedStatus + cmdDisplay);
                     }
                 } else if (baseCmd.equals("cd")) {
                     if (cmdTokens.size() < 2) {

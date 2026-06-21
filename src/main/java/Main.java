@@ -167,8 +167,18 @@ public class Main {
                 } else if (baseCmd.equals("jobs")) {
                     // Remove finished jobs
                     backgroundJobs.removeIf(j -> !j.isRunning());
-                    for (Job job : backgroundJobs) {
-                        String marker = "+";
+                    int size = backgroundJobs.size();
+                    for (int ji = 0; ji < size; ji++) {
+                        Job job = backgroundJobs.get(ji);
+                        // + = most recent (last), - = second most recent (second to last), space = all others
+                        String marker;
+                        if (ji == size - 1) {
+                            marker = "+";
+                        } else if (ji == size - 2) {
+                            marker = "-";
+                        } else {
+                            marker = " ";
+                        }
                         String status = "Running";
                         // Pad status to 24 chars total
                         String paddedStatus = String.format("%-24s", status);

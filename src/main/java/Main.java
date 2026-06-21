@@ -87,6 +87,37 @@ public class Main {
                 }
             }
 
+            // Check for pipeline (| operator) - handle separately
+            int pipeIndex = -1;
+            for (int i = 0; i < tokens.size(); i++) {
+                if (tokens.get(i).equals("|")) {
+                    pipeIndex = i;
+                    break;
+                }
+            }
+
+            if (pipeIndex != -1) {
+                // Pipeline: split into left and right commands
+                List<String> leftTokens = new ArrayList<>(tokens.subList(0, pipeIndex));
+                List<String> rightTokens = new ArrayList<>(tokens.subList(pipeIndex + 1, tokens.size()));
+                if (!leftTokens.isEmpty() && !rightTokens.isEmpty()) {
+                    try {
+                        ProcessBuilder pb1 = buildExternalProcess(leftTokens, null, null, false, false);
+                        ProcessBuilder pb2 = buildExternalProcess(rightTokens, null, null, false, false);
+                        if (pb1 != null && pb2 != null) {
+                            pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            List<Process> pipeline = ProcessBuilder.startPipeline(List.of(pb1, pb2));
+                            // Wait for last process to finish
+                            pipeline.get(pipeline.size() - 1).waitFor();
+                        }
+                    } catch (Exception e) {
+                        System.err.println("Pipeline error: " + e.getMessage());
+                    }
+                }
+                continue;
+            }
+
             int redirectStdoutIndex = -1;
             int redirectStderrIndex = -1;
             String stdoutFile = null;
@@ -388,6 +419,50 @@ public class Main {
                 System.setErr(originalErr);
             }
         }
+    }
+
+    private static ProcessBuilder buildExternalProcess(List<String> cmdTokens,
+            String stdoutFile, String stderrFile, boolean stdoutAppend, boolean stderrAppend) {
+        String baseCmd = cmdTokens.get(0);
+        String pathEnv = System.getenv("PATH");
+        File execFile = null;
+
+        if (baseCmd.startsWith("/") || baseCmd.startsWith("./") || baseCmd.startsWith("../")) {
+            File file = new File(baseCmd);
+            if (!file.isAbsolute()) {
+                file = new File(System.getProperty("user.dir"), baseCmd);
+            }
+            try {
+                File canonicalFile = file.getCanonicalFile();
+                if (canonicalFile.exists() && canonicalFile.canExecute()) {
+                    execFile = canonicalFile;
+                }
+            } catch (IOException e) {
+            }
+        } else if (pathEnv != null) {
+            for (String dir : pathEnv.split(File.pathSeparator)) {
+                File file = new File(dir, baseCmd);
+                if (file.exists() && file.canExecute()) {
+                    execFile = file;
+                    break;
+                }
+            }
+        }
+
+        if (execFile == null)
+            return null;
+
+        StringBuilder execCmd = new StringBuilder();
+        execCmd.append("exec -a '").append(baseCmd.replace("'", "\'\''")).append("' ");
+        execCmd.append("'").append(execFile.getAbsolutePath().replace("'", "\'\''")).append("'");
+        for (int i = 1; i < cmdTokens.size(); i++) {
+            execCmd.append(" '").append(cmdTokens.get(i).replace("'", "\'\''")).append("'");
+        }
+
+        ProcessBuilder pb = new ProcessBuilder("bash", "-c", execCmd.toString());
+        pb.directory(new File(System.getProperty("user.dir")));
+        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+        return pb;
     }
 
     private static List<String> parseArguments(String command) {

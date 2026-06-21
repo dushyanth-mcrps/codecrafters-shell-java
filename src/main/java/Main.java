@@ -5,27 +5,27 @@ import java.io.PrintStream;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
-
+ 
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
-
+ 
         while (true) {
             System.out.print("$ ");
             if (!scanner.hasNextLine()) {
                 break;
             }
             String command = scanner.nextLine().trim();
-
+ 
             if (command.isEmpty()) {
                 continue;
             }
-
+ 
             List<String> tokens = parseArguments(command);
             if (tokens.isEmpty()) {
                 continue;
             }
-
+ 
             boolean backgroundJob = false;
             if (!tokens.isEmpty() && tokens.get(tokens.size() - 1).equals("&")) {
                 backgroundJob = true;
@@ -34,14 +34,14 @@ public class Main {
                     continue;
                 }
             }
-
+ 
             int redirectStdoutIndex = -1;
             int redirectStderrIndex = -1;
             String stdoutFile = null;
             String stderrFile = null;
             boolean stdoutAppend = false;
             boolean stderrAppend = false;
-
+ 
             for (int i = 0; i < tokens.size(); i++) {
                 String token = tokens.get(i);
                 if (token.equals(">") || token.equals("1>")) {
@@ -62,7 +62,7 @@ public class Main {
                     break;
                 }
             }
-
+ 
             List<String> cmdTokens;
             if (redirectStdoutIndex != -1) {
                 if (redirectStdoutIndex + 1 < tokens.size()) {
@@ -77,17 +77,17 @@ public class Main {
             } else {
                 cmdTokens = tokens;
             }
-
+ 
             if (cmdTokens.isEmpty()) {
                 continue;
             }
             String baseCmd = cmdTokens.get(0);
-
+ 
             PrintStream originalOut = System.out;
             PrintStream originalErr = System.err;
             FileOutputStream outFos = null;
             FileOutputStream errFos = null;
-
+ 
             if (stdoutFile != null) {
                 try {
                     File file = new File(stdoutFile);
@@ -105,7 +105,7 @@ public class Main {
                     continue;
                 }
             }
-
+ 
             if (stderrFile != null) {
                 try {
                     File file = new File(stderrFile);
@@ -123,7 +123,7 @@ public class Main {
                     continue;
                 }
             }
-
+ 
             try {
                 if (baseCmd.equals("exit")) {
                     if (outFos != null)
@@ -149,7 +149,7 @@ public class Main {
                     }
                     String path = cmdTokens.get(1);
                     File targetDir;
-
+ 
                     if (path.equals("~")) {
                         String homeEnv = System.getenv("HOME");
                         if (homeEnv != null) {
@@ -163,7 +163,7 @@ public class Main {
                         File currentDir = new File(System.getProperty("user.dir"));
                         targetDir = new File(currentDir, path);
                     }
-
+ 
                     try {
                         File canonicalDir = targetDir.getCanonicalFile();
                         if (canonicalDir.exists() && canonicalDir.isDirectory()) {
@@ -205,7 +205,7 @@ public class Main {
                     String pathEnv = System.getenv("PATH");
                     boolean executed = false;
                     File execFile = null;
-
+ 
                     if (baseCmd.startsWith("/") || baseCmd.startsWith("./") || baseCmd.startsWith("../")) {
                         File file = new File(baseCmd);
                         if (!file.isAbsolute()) {
@@ -228,18 +228,25 @@ public class Main {
                             }
                         }
                     }
-
+ 
                     if (execFile != null) {
                         List<String> fullCommand = new ArrayList<>();
-                        fullCommand.add(execFile.getAbsolutePath());
-
+                        fullCommand.add("bash");
+                        fullCommand.add("-c");
+ 
+                        StringBuilder execCmd = new StringBuilder();
+                        execCmd.append("exec -a '").append(baseCmd.replace("'", "'\\''")).append("' ");
+                        execCmd.append("'").append(execFile.getAbsolutePath().replace("'", "'\\''")).append("'");
                         for (int i = 1; i < cmdTokens.size(); i++) {
-                            fullCommand.add(cmdTokens.get(i));
+                            execCmd.append(" ");
+                            execCmd.append("'").append(cmdTokens.get(i).replace("'", "'\\''")).append("'");
                         }
-
+ 
+                        fullCommand.add(execCmd.toString());
+ 
                         ProcessBuilder pb = new ProcessBuilder(fullCommand);
                         pb.directory(new File(System.getProperty("user.dir")));
-
+ 
                         if (stdoutFile != null) {
                             File outputFile = new File(stdoutFile);
                             if (!outputFile.isAbsolute()) {
@@ -253,7 +260,7 @@ public class Main {
                         } else {
                             pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                         }
-
+ 
                         if (stderrFile != null) {
                             File errorFile = new File(stderrFile);
                             if (!errorFile.isAbsolute()) {
@@ -267,9 +274,9 @@ public class Main {
                         } else {
                             pb.redirectError(ProcessBuilder.Redirect.INHERIT);
                         }
-
+ 
                         pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
-
+ 
                         try {
                             Process process = pb.start();
                             if (backgroundJob) {
@@ -281,7 +288,7 @@ public class Main {
                         }
                         executed = true;
                     }
-
+ 
                     if (!executed) {
                         System.out.println(baseCmd + ": command not found");
                     }
@@ -298,17 +305,17 @@ public class Main {
             }
         }
     }
-
+ 
     private static List<String> parseArguments(String command) {
         List<String> tokens = new ArrayList<>();
         StringBuilder currentToken = new StringBuilder();
         boolean inSingleQuotes = false;
         boolean inDoubleQuotes = false;
         boolean insideWord = false;
-
+ 
         for (int i = 0; i < command.length(); i++) {
             char c = command.charAt(i);
-
+ 
             if (inSingleQuotes) {
                 if (c == '\'') {
                     inSingleQuotes = false;
@@ -353,11 +360,11 @@ public class Main {
                 }
             }
         }
-
+ 
         if (insideWord || inSingleQuotes || inDoubleQuotes) {
             tokens.add(currentToken.toString());
         }
-
+ 
         return tokens;
     }
 }

@@ -218,7 +218,7 @@ public class Main {
 
                     if (execFile != null) {
                         List<String> fullCommand = new ArrayList<>();
-                        fullCommand.add(execFile.getAbsolutePath());
+                        fullCommand.add(baseCmd);
                         for (int i = 1; i < cmdTokens.size(); i++) {
                             fullCommand.add(cmdTokens.get(i));
                         }

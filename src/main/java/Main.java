@@ -30,10 +30,35 @@ public class Main {
 
     static List<Job> backgroundJobs = new ArrayList<>();
 
+    static void reapJobs() {
+        // Remove already-reported Done jobs
+        backgroundJobs.removeIf(j -> j.reported);
+        // Check for newly exited jobs and display them
+        int size = backgroundJobs.size();
+        for (int ji = 0; ji < size; ji++) {
+            Job job = backgroundJobs.get(ji);
+            if (!job.isRunning() && !job.reported) {
+                String marker;
+                if (ji == size - 1) {
+                    marker = "+";
+                } else if (ji == size - 2) {
+                    marker = "-";
+                } else {
+                    marker = " ";
+                }
+                String paddedStatus = String.format("%-24s", "Done");
+                String cmdDisplay = job.command.replaceAll("\\s*&\\s*$", "").trim();
+                System.out.println("[" + job.jobNumber + "]" + marker + " " + paddedStatus + cmdDisplay);
+                job.reported = true;
+            }
+        }
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner scanner = new Scanner(System.in);
 
         while (true) {
+            reapJobs();
             System.out.print("$ ");
             if (!scanner.hasNextLine()) {
                 break;
@@ -166,12 +191,13 @@ public class Main {
                 } else if (baseCmd.equals("pwd")) {
                     System.out.println(System.getProperty("user.dir"));
                 } else if (baseCmd.equals("jobs")) {
-                    // Remove jobs already reported as Done
+                    // First reap: show and mark Done jobs, remove already-reported
+                    reapJobs();
+                    // Now remove newly reported Done jobs so list is only running
                     backgroundJobs.removeIf(j -> j.reported);
                     int size = backgroundJobs.size();
                     for (int ji = 0; ji < size; ji++) {
                         Job job = backgroundJobs.get(ji);
-                        // + = most recent (last), - = second most recent (second to last), space = all others
                         String marker;
                         if (ji == size - 1) {
                             marker = "+";
@@ -180,16 +206,8 @@ public class Main {
                         } else {
                             marker = " ";
                         }
-                        boolean running = job.isRunning();
-                        String status = running ? "Running" : "Done";
-                        if (!running) {
-                            job.reported = true; // will be removed next time
-                        }
-                        // Pad status to 24 chars total
-                        String paddedStatus = String.format("%-24s", status);
-                        // Running jobs show trailing &, Done jobs do not
-                        String cmdDisplay = running ? job.command : job.command.replaceAll("\s*&\s*$", "").trim();
-                        System.out.println("[" + job.jobNumber + "]" + marker + " " + paddedStatus + cmdDisplay);
+                        String paddedStatus = String.format("%-24s", "Running");
+                        System.out.println("[" + job.jobNumber + "]" + marker + " " + paddedStatus + job.command);
                     }
                 } else if (baseCmd.equals("cd")) {
                     if (cmdTokens.size() < 2) {

@@ -102,8 +102,8 @@ public class Main {
                 List<String> rightTokens = new ArrayList<>(tokens.subList(pipeIndex + 1, tokens.size()));
                 if (!leftTokens.isEmpty() && !rightTokens.isEmpty()) {
                     try {
-                        ProcessBuilder pb1 = buildExternalProcess(leftTokens, null, null, false, false);
-                        ProcessBuilder pb2 = buildExternalProcess(rightTokens, null, null, false, false);
+                        ProcessBuilder pb1 = buildProcessForPipeline(leftTokens);
+                        ProcessBuilder pb2 = buildProcessForPipeline(rightTokens);
                         if (pb1 != null && pb2 != null) {
                             pb2.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             pb2.redirectError(ProcessBuilder.Redirect.INHERIT);
@@ -419,6 +419,50 @@ public class Main {
                 System.setErr(originalErr);
             }
         }
+    }
+
+    private static final java.util.Set<String> BUILTINS = new java.util.HashSet<>(
+            java.util.Arrays.asList("echo", "exit", "pwd", "cd", "type", "jobs"));
+
+    /**
+     * Builds a ProcessBuilder for use in a pipeline.
+     * Builtins are wrapped in a bash -c script so they can participate in pipes.
+     * External commands are resolved via PATH normally.
+     */
+    private static ProcessBuilder buildProcessForPipeline(List<String> cmdTokens) throws IOException {
+        String baseCmd = cmdTokens.get(0);
+        if (BUILTINS.contains(baseCmd)) {
+            // Wrap builtin in bash so it can be piped
+            StringBuilder sb = new StringBuilder();
+            for (String t : cmdTokens) {
+                sb.append("'").append(t.replace("'", "'\''")).append("' ");
+            }
+            // Map our builtins: echo, pwd work natively in bash.
+            // type needs to know our builtin list.
+            if (baseCmd.equals("type")) {
+                // Implement type output inline in bash
+                StringBuilder typeScript = new StringBuilder();
+                for (int i = 1; i < cmdTokens.size(); i++) {
+                    String arg = cmdTokens.get(i);
+                    if (BUILTINS.contains(arg)) {
+                        typeScript.append("echo '").append(arg).append(" is a shell builtin'; ");
+                    } else {
+                        typeScript.append("p=$(command -v '").append(arg.replace("'", "'\''"))
+                                .append("' 2>/dev/null); if [ -n \"$p\" ]; then echo \"")
+                                .append(arg).append(" is $p\"; else echo '")
+                                .append(arg).append(": not found'; fi; ");
+                    }
+                }
+                ProcessBuilder pb = new ProcessBuilder("bash", "-c", typeScript.toString());
+                pb.directory(new File(System.getProperty("user.dir")));
+                return pb;
+            }
+            // echo, pwd and others work fine via bash directly
+            ProcessBuilder pb = new ProcessBuilder("bash", "-c", sb.toString().trim());
+            pb.directory(new File(System.getProperty("user.dir")));
+            return pb;
+        }
+        return buildExternalProcess(cmdTokens, null, null, false, false);
     }
 
     private static ProcessBuilder buildExternalProcess(List<String> cmdTokens,

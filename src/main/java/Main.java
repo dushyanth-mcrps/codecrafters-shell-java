@@ -7,8 +7,6 @@ import java.util.List;
 import java.util.Scanner;
 
 public class Main {
-    static int nextJobNumber = 1;
-
     static class Job {
         int jobNumber;
         long pid;
@@ -34,7 +32,10 @@ public class Main {
         // Remove already-reported Done jobs
         backgroundJobs.removeIf(j -> j.reported);
         // Brief wait to allow recently-exited processes to register
-        try { Thread.sleep(50); } catch (InterruptedException ignored) {}
+        try {
+            Thread.sleep(50);
+        } catch (InterruptedException ignored) {
+        }
         // Collect indices of newly-done jobs
         int size = backgroundJobs.size();
         // Determine effective marker based on full remaining list size
@@ -355,7 +356,10 @@ public class Main {
                         try {
                             Process process = pb.start();
                             if (backgroundJob) {
-                                int jobNum = nextJobNumber++;
+                                // Recycle: max job number of all jobs still in table (not yet removed), +1; or
+                                // 1 if empty
+                                int jobNum = backgroundJobs.stream()
+                                        .mapToInt(j -> j.jobNumber).max().orElse(0) + 1;
                                 // Build command string (without & suffix, matching original input minus &)
                                 String cmdStr = String.join(" ", cmdTokens);
                                 backgroundJobs.add(new Job(jobNum, process.pid(), cmdStr, process));
